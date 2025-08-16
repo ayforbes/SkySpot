@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <meta name="theme-color" content="#003a70"/>
+  <title>SkySpot - ATL Flight Monitor</title>
+
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    :root{
+      --ink:#0b1320;
+      --card:#fff;
+      --delta-blue:#003a70;
+      --delta-red:#c8102e;
+      --blue-900:#002e5c;
+      --ring:rgba(0,58,112,.18);
+      --controls-h:56px;                  /* sticky offset baseline (controls bar height) */
+      --content-w:min(96vw, 1480px);
+    }
+
+    *,*::before,*::after{ box-sizing:border-box; }
+    html,body{height:100%}
+    body{
+      font-family: Inter, Arial, sans-serif;
+      color:var(--ink);
+      background:
+        radial-gradient(1400px 600px at 80% -80%, rgba(0,58,112,.12), transparent 60%),
+        linear-gradient(#f8fafc, #eef2f8);
+      margin:0;
+    }
+
+    .header{
+      position:relative;
+      background:linear-gradient(135deg, var(--delta-blue) 0%, #002e5c 65%, #001e3f 100%);
+      color:#fff; padding:1.15rem 1rem .9rem; text-align:center; overflow:hidden;
+      box-shadow:0 10px 24px rgba(0,0,0,.08);
+    }
+    .header h1{margin:0; font-weight:700; letter-spacing:.3px}
+    .header::after{
+      content:""; position:absolute; bottom:-28px; right:-40px; width:220px; height:120px;
+      background:var(--delta-red); transform:skewX(-32deg); opacity:.9;
+      filter:drop-shadow(0 6px 12px rgba(0,0,0,.18));
+    }
+
+    /* Controls (sticky) */
+    .controls{
+      position:sticky; top:0; z-index:20;
+      backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+      background:rgba(255,255,255,.78);
+      border-bottom:1px solid #e5eaf3;
+      padding:0 .75rem;
+      height:56px;
+      display:flex; align-items:center; justify-content:center;
+    }
+    .controls-row{
+      display:flex; align-items:center; gap:.75rem; flex-wrap:wrap;
+      max-width:var(--content-w); margin:0 auto; width:100%;
+    }
+    .btn{
+      background:linear-gradient(180deg, var(--delta-blue), var(--blue-900));
+      color:#fff; border:none; padding:.55rem .85rem; border-radius:10px; font-weight:600;
+      box-shadow:0 6px 16px var(--ring); transition:transform .08s ease, filter .15s ease;
+      white-space:nowrap;
+    }
+    .btn:hover{filter:brightness(1.08)} .btn:active{transform:translateY(1px)}
+
+    .toggle{display:inline-flex; align-items:center; gap:.55rem; font-weight:600; color:#233; user-select:none}
+    .toggle input{position:absolute; opacity:0; width:0; height:0}
+    .track{--w:46px; --h:26px; position:relative; width:var(--w); height:var(--h);
+      background:#dbe3ef; border-radius:999px; box-shadow:inset 0 0 0 2px #c7d2e5; transition:background .2s ease}
+    .knob{position:absolute; top:2px; left:2px; width:22px; height:22px; background:#fff; border-radius:50%;
+      box-shadow:0 1px 3px rgba(0,0,0,.18), 0 6px 14px rgba(0,0,0,.08); transition:transform .2s ease}
+    #autoRefreshToggle:checked + .track{background:#cfe5ff; box-shadow:inset 0 0 0 2px #bad6ff}
+    #autoRefreshToggle:checked + .track .knob{transform:translateX(20px)}
+    .label-text{opacity:.9}
+
+    .status{
+      font-size:.95rem; background:#fff; border:1px solid #e5eaf3; color:#2b3340;
+      padding:.35rem .6rem; border-radius:999px; box-shadow:0 4px 12px rgba(0,0,0,.04);
+      white-space:normal; max-width:min(80vw, 540px); overflow:hidden; text-overflow:ellipsis;
+      line-height:1.1; height:1.8rem; display:flex; align-items:center;
+    }
+
+    .section{
+      max-width:var(--content-w); margin:.9rem auto; background:var(--card);
+      border-radius:14px; box-shadow:0 12px 26px rgba(0,0,0,.06);
+      overflow:visible;
+      border:1px solid #e9eef7;
+    }
+    .section h2{
+      margin:0; padding:.7rem 1rem; color:#fff;
+      background:linear-gradient(180deg, var(--delta-blue), #002e5c);
+      display:flex; align-items:center; gap:.5rem;
+      line-height:1.15;
+    }
+    .section--arrive h2{background:linear-gradient(180deg, #0a3f7e, #072e5e)}
+    .section--mm h2{background:linear-gradient(180deg, #5a0b18, #3c0811)}
+    .table-container{padding:.65rem 1rem 1rem}
+
+    .hint{font-size:.9rem; color:#566071; margin:.2rem 0 .5rem}
+
+    table{
+      width:100%;
+      border-collapse:separate; border-spacing:0;
+      table-layout:auto;                 /* <col> widths lock columns */
+    }
+
+    thead{
+      position:sticky;
+      top:var(--controls-h);              /* pinned under the controls bar */
+      z-index:5;
+      background:var(--delta-blue);
+      box-shadow:0 2px 0 rgba(0,0,0,.05);
+    }
+    thead th{
+      background:var(--delta-blue);
+      color:#fff; padding:.6rem .55rem; text-align:left;
+      white-space:normal; overflow:visible; text-overflow:clip;
+      line-height:1.15;
+    }
+
+    tbody td{
+      padding:.56rem .55rem; border-bottom:1px solid #eef2f8; vertical-align:top;
+      white-space:normal; line-height:1.24;
+    }
+    tbody tr:nth-child(even){background:#fafcff}
+    tbody tr:hover{background:#f0f6ff}
+
+    /* Allow WRAP only for the route column (tbody). Headers stay single-line. */
+    .section--ground   td:nth-child(5),
+    .section--arrive   td:nth-child(5),
+    .section--mm       td:nth-child(7){
+      white-space:normal; overflow:visible; text-overflow:clip;
+      word-break:normal; overflow-wrap:anywhere;
+      line-height:1.25;
+    }
+
+    .mono{font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;}
+    .badge{display:inline-block; padding:.25rem .55rem; border-radius:999px; font-size:.82rem; font-weight:700; letter-spacing:.3px; white-space:normal}
+    .ok{background:#e9f7ee; color:#1f7a3a; border:1px solid #cfeedd}
+    .mm{background:#fff2d6; color:#694500; border:1px solid #ffe1a1}
+    .mm-row{background:#fff9ec}
+    td a.btn{padding:.35rem .6rem; font-size:.9rem; border-radius:8px}
+
+    #toTop{
+      position:fixed; right:16px; bottom:16px; z-index:30;
+      display:inline-flex; align-items:center; justify-content:center;
+      width:44px; height:44px; border-radius:50%;
+      background:var(--delta-blue); color:#fff; border:none;
+      box-shadow:0 10px 20px var(--ring); cursor:pointer;
+      transition:transform .08s ease, filter .15s ease; opacity:.9;
+    }
+    #toTop:hover{filter:brightness(1.08)} #toTop:active{transform:translateY(1px)}
+
+    @media (max-width:720px){
+      .header h1{font-size:1.15rem}
+      .status{max-width:70vw}
+    }
+  </style>
+</head>
+
+<body id="top">
+  <header class="header">
+    <h1>SkySpot Flight Monitor</h1>
+  </header>
+
+  <div class="controls" role="region" aria-label="Controls">
+    <div class="controls-row">
+      <button id="refreshBtn" class="btn" type="button" title="Refresh now">🔄 Refresh</button>
+
+      <label class="toggle" title="Automatically refresh">
+        <input type="checkbox" id="autoRefreshToggle" />
+        <span class="track"><span class="knob"></span></span>
+        <span class="label-text">Auto-Refresh</span>
+      </label>
+
+      <span id="statusMsg" class="status" aria-live="polite"></span>
+    </div>
+  </div>
+
+  <!-- On Ground -->
+  <section class="section section--ground">
+    <h2>On Ground</h2>
+    <div class="table-container">
+      <div class="hint">Uses a heuristic (ALT≤1626ft, GS&lt;60, |VS|≤128, &lt;0.8 NM).</div>
+      <table>
+        <colgroup>
+          <col style="width:8%"><col style="width:8%"><col style="width:12%"><col style="width:7%">
+          <col style="width:32%"><col style="width:8%"><col style="width:8%"><col style="width:8%"><col style="width:5%"><col style="width:4%">
+        </colgroup>
+        <thead>
+          <tr>
+            <th>Callsign</th><th>Tail</th><th>Airline</th><th>Type</th>
+            <th>Origin → Destination</th><th>Alt</th><th>GS</th><th>VS</th><th>Range</th>
+            <th>Details</th>
+          </tr>
+        </thead>
+        <tbody id="tb-ground"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Arriving -->
+  <section class="section section--arrive">
+    <h2>Arriving ≤ 25 NM</h2>
+    <div class="table-container">
+      <table>
+        <colgroup>
+          <col style="width:8%"><col style="width:8%"><col style="width:12%"><col style="width:7%">
+          <col style="width:32%"><col style="width:8%"><col style="width:8%"><col style="width:8%"><col style="width:5%"><col style="width:4%">
+        </colgroup>
+        <thead>
+          <tr>
+            <th>Callsign</th><th>Tail</th><th>Airline</th><th>Type</th>
+            <th>Origin → Destination</th><th>Alt</th><th>VS</th><th>Range</th>
+            <th>Status</th><th>Details</th>
+          </tr>
+        </thead>
+        <tbody id="tb-arriving"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Livery mismatches -->
+  <section class="section section--mm">
+    <h2>Livery Mismatches (livery ≠ operating airline)</h2>
+    <div class="table-container">
+      <table>
+        <colgroup>
+          <col style="width:10%"><col style="width:9%"><col style="width:11%"><col style="width:11%">
+          <col style="width:16%"><col style="width:8%"><col style="width:28%"><col style="width:4%"><col style="width:3%">
+        </colgroup>
+        <thead>
+          <tr>
+            <th>Callsign</th><th>Tail</th><th>Painted As</th><th>Operating As</th>
+            <th>Airline Name</th><th>Type</th><th>Origin → Destination</th><th>Range</th><th>Details</th>
+          </tr>
+        </thead>
+        <tbody id="tb-mismatch"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer style="max-width:var(--content-w);margin:1.0rem auto 2.2rem;color:#5a6473;font-size:.9rem;text-align:center">
+    <div style="opacity:.9">
+      Data and availability may vary. This site is not affiliated with Delta Air Lines. Consider verifying information before making operational decisions.
+    </div>
+  </footer>
+
+  <button id="toTop" title="Back to top" aria-label="Back to top">↑</button>
+
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

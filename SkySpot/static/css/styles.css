@@ -1,0 +1,25 @@
+/* styles.css */
+:root { --controls-h: 56px; }
+
+/* Sticky header lives on THEAD */
+table { border-collapse: separate; border-spacing: 0; table-layout: fixed; width: 100%; }
+thead { position: sticky; top: var(--controls-h); z-index: 5; }
+/* Keep header opaque while it’s drawn over rows; inherit allows themed backgrounds */
+thead th { background: inherit; }
+
+/* Always reserve header height in the table flow */
+tbody::before{
+  content: "";
+  display: table-row;              /* participates in table layout */
+  height: var(--thead-gap, 0px);   /* JS writes the header’s height here */
+}
+
+/* When the header is actually stuck, visually pull the body up by that amount.
+   (No reflow; avoids nth-child jitter.) */
+tbody.stuck{
+  transform: translateY(calc(-1 * var(--thead-gap)));
+  will-change: transform;
+}
+
+/* Prevent container width jumps when the scrollbar shows/hides */
+html { scrollbar-gutter: stable both-edges; }
